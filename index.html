@@ -1,0 +1,92 @@
+<script>
+  let telemetryChart;
+
+  // 1. Fetch data from dummy database (db.json)
+  async function loadDashboardData() {
+    try {
+      const response = await fetch('./db.json');
+      const data = await response.json();
+
+      // Render Table & Chart using DB values
+      renderTable(data.stations);
+      renderChart(data.telemetry.timestamps, data.telemetry.flowRates);
+    } catch (error) {
+      console.error("Error loading dummy database:", error);
+    }
+  }
+
+  // 2. Render Chart using dynamic database inputs
+  function renderChart(labels, values) {
+    const ctx = document.getElementById('telemetryChart').getContext('2d');
+    telemetryChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Flow Rate (L/min)',
+          data: values,
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56, 189, 248, 0.1)',
+          fill: true,
+          tension: 0.4
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { labels: { color: '#f8fafc' } } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+          y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+        }
+      }
+    });
+  }
+
+  // 3. Render Table dynamically from DB array
+  function renderTable(stations) {
+    const tbody = document.querySelector('tbody');
+    tbody.innerHTML = '';
+
+    stations.forEach(station => {
+      const isOnline = station.status === 'ONLINE';
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${station.zone}</td>
+        <td class="${isOnline ? 'badge-on' : 'badge-off'}">${station.status}</td>
+        <td>${station.voltage} V</td>
+        <td>${station.flow} L/min</td>
+        <td>
+          <button class="btn btn-toggle" onclick="togglePump(this)">
+            ${isOnline ? 'Stop Pump' : 'Start Pump'}
+          </button>
+        </td>
+      `;
+      tbody.appendChild(row);
+    });
+  }
+
+  // 4. Toggle Button State Logic
+  function togglePump(button) {
+    const row = button.closest('tr');
+    const statusTd = row.cells[1];
+    const voltageTd = row.cells[2];
+    const flowTd = row.cells[3];
+
+    if (statusTd.textContent === 'ONLINE') {
+      statusTd.textContent = 'OFFLINE';
+      statusTd.className = 'badge-off';
+      voltageTd.textContent = '0 V';
+      flowTd.textContent = '0 L/min';
+      button.textContent = 'Start Pump';
+    } else {
+      statusTd.textContent = 'ONLINE';
+      statusTd.className = 'badge-on';
+      voltageTd.textContent = '230 V';
+      flowTd.textContent = '440 L/min';
+      button.textContent = 'Stop Pump';
+    }
+  }
+
+  // Initialize data on page load
+  loadDashboardData();
+</script>

@@ -1,0 +1,17 @@
+{
+  "kpis": {
+    "activeWells": "18 / 20",
+    "totalFlow": "4,250 L/min",
+    "avgPh": 7.2,
+    "turbidity": "1.4 NTU"
+  },
+  "telemetry": {
+    "timestamps": ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00", "Now"],
+    "flowRates": [3800, 3900, 4100, 4500, 4300, 4200, 4250]
+  },
+  "stations": [
+    { "id": 1, "zone": "Zone A - Station 01", "status": "ONLINE", "voltage": 230, "flow": 450 },
+    { "id": 2, "zone": "Zone A - Station 02", "status": "ONLINE", "voltage": 228, "flow": 420 },
+    { "id": 3, "zone": "Zone B - Station 03", "status": "OFFLINE", "voltage": 0, "flow": 0 }
+  ]
+}
