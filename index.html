@@ -1,92 +1,377 @@
-<script>
-  let telemetryChart;
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SCADA & Water Quality Monitoring Dashboard</title>
 
-  // 1. Fetch data from dummy database (db.json)
-  async function loadDashboardData() {
-    try {
-      const response = await fetch('./db.json');
-      const data = await response.json();
+  <!-- Chart.js Library -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-      // Render Table & Chart using DB values
-      renderTable(data.stations);
-      renderChart(data.telemetry.timestamps, data.telemetry.flowRates);
-    } catch (error) {
-      console.error("Error loading dummy database:", error);
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-bg: #1e293b;
+      --border-color: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary-cyan: #38bdf8;
+      --success-green: #22c55e;
+      --danger-red: #ef4444;
     }
-  }
 
-  // 2. Render Chart using dynamic database inputs
-  function renderChart(labels, values) {
-    const ctx = document.getElementById('telemetryChart').getContext('2d');
-    telemetryChart = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: labels,
-        datasets: [{
-          label: 'Flow Rate (L/min)',
-          data: values,
-          borderColor: '#38bdf8',
-          backgroundColor: 'rgba(56, 189, 248, 0.1)',
-          fill: true,
-          tension: 0.4
-        }]
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      padding: 20px;
+    }
+
+    .header {
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 12px;
+    }
+
+    .header h1 {
+      font-size: 1.8rem;
+      font-weight: 600;
+    }
+
+    .header p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .kpi-card h3 {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--primary-cyan);
+      margin-bottom: 4px;
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Dashboard Layout */
+    .dashboard-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .dashboard-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .panel h2 {
+      font-size: 1.1rem;
+      margin-bottom: 16px;
+      color: var(--text-main);
+    }
+
+    /* Table Styling */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    th {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .badge-on {
+      color: var(--success-green);
+      font-weight: bold;
+    }
+
+    .badge-off {
+      color: var(--danger-red);
+      font-weight: bold;
+    }
+
+    .btn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.8rem;
+      transition: background 0.2s ease;
+    }
+
+    .btn-toggle {
+      background-color: #3b82f6;
+      color: #ffffff;
+    }
+
+    .btn-toggle:hover {
+      background-color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <h1>Tube-Well Remote SCADA & Monitoring Panel</h1>
+    <p>Real-time operations dashboard and telemetry visualization</p>
+  </header>
+
+  <!-- KPI Cards Section -->
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <h3>Active Tube-Wells</h3>
+      <div class="kpi-value" id="active-wells">18 / 20</div>
+      <div class="kpi-sub">90% Operational</div>
+    </div>
+    <div class="kpi-card">
+      <h3>Total Flow Rate</h3>
+      <div class="kpi-value" id="total-flow">4,250 L/min</div>
+      <div class="kpi-sub">Optimal Flow</div>
+    </div>
+    <div class="kpi-card">
+      <h3>Avg pH Level</h3>
+      <div class="kpi-value" id="avg-ph">7.2</div>
+      <div class="kpi-sub">Safe Drinking Standard</div>
+    </div>
+    <div class="kpi-card">
+      <h3>Turbidity (NTU)</h3>
+      <div class="kpi-value" id="turbidity">1.4 NTU</div>
+      <div class="kpi-sub">Within Target (&lt; 5 NTU)</div>
+    </div>
+  </section>
+
+  <!-- Main Content Grid -->
+  <main class="dashboard-layout">
+    <!-- Telemetry Graph Panel -->
+    <section class="panel">
+      <h2>Flow Rate Telemetry (24-Hour Yield)</h2>
+      <canvas id="telemetryChart" height="140"></canvas>
+    </section>
+
+    <!-- Controls & Table Panel -->
+    <section class="panel">
+      <h2>Tube-Well Remote SCADA Control Panel</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Zone / Station</th>
+            <th>Status</th>
+            <th>Voltage</th>
+            <th>Flow</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="station-table-body">
+          <!-- Populated dynamically via JavaScript -->
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- Dashboard Application Script -->
+  <script>
+    const API_URL = "http://localhost:3000";
+    let telemetryChart = null;
+
+    // Default local fallback dataset
+    const fallbackData = {
+      kpis: {
+        activeWells: "18 / 20",
+        totalFlow: "4,250 L/min",
+        avgPh: 7.2,
+        turbidity: "1.4 NTU"
       },
-      options: {
-        responsive: true,
-        plugins: { legend: { labels: { color: '#f8fafc' } } },
-        scales: {
-          x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
-          y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+      telemetry: {
+        timestamps: ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00", "Now"],
+        flowRates: [3800, 3900, 4100, 4500, 4300, 4200, 4250]
+      },
+      stations: [
+        { id: "1", zone: "Zone A - Station 01", status: "ONLINE", voltage: 230, flow: 450 },
+        { id: "2", zone: "Zone A - Station 02", status: "ONLINE", voltage: 228, flow: 420 },
+        { id: "3", zone: "Zone B - Station 03", status: "OFFLINE", voltage: 0, flow: 0 }
+      ]
+    };
+
+    // Initialize Dashboard
+    async function loadDashboardData() {
+      let stations = fallbackData.stations;
+      let telemetry = fallbackData.telemetry;
+      let kpis = fallbackData.kpis;
+
+      try {
+        // Attempt to fetch live database records
+        const stationsRes = await fetch(`${API_URL}/stations`);
+        if (stationsRes.ok) stations = await stationsRes.json();
+
+        const telemetryRes = await fetch(`${API_URL}/telemetry`);
+        if (telemetryRes.ok) telemetry = await telemetryRes.json();
+
+        const kpiRes = await fetch(`${API_URL}/kpis`);
+        if (kpiRes.ok) kpis = await kpiRes.json();
+      } catch (err) {
+        console.warn("REST API Server offline. Operating in Local Fallback mode.", err);
+      }
+
+      // Safe update of KPI elements
+      updateElementText('active-wells', kpis.activeWells);
+      updateElementText('total-flow', kpis.totalFlow);
+      updateElementText('avg-ph', kpis.avgPh);
+      updateElementText('turbidity', kpis.turbidity);
+
+      // Render Graph and Controls
+      renderTable(stations);
+      renderChart(telemetry.timestamps, telemetry.flowRates);
+    }
+
+    // Helper function to safely update textContent
+    function updateElementText(id, text) {
+      const element = document.getElementById(id);
+      if (element && text !== undefined) {
+        element.textContent = text;
+      }
+    }
+
+    // Render Chart.js Telemetry Graph
+    function renderChart(labels, values) {
+      const canvas = document.getElementById('telemetryChart');
+      if (!canvas) return;
+
+      const ctx = canvas.getContext('2d');
+      if (telemetryChart) {
+        telemetryChart.destroy();
+      }
+
+      telemetryChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Flow Rate (L/min)',
+            data: values,
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, 0.1)',
+            fill: true,
+            tension: 0.4
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { 
+            legend: { labels: { color: '#f8fafc' } } 
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+          }
+        }
+      });
+    }
+
+    // Render SCADA Stations Table
+    function renderTable(stations) {
+      const tbody = document.getElementById('station-table-body');
+      if (!tbody) return;
+
+      tbody.innerHTML = '';
+
+      stations.forEach(station => {
+        const isOnline = station.status === 'ONLINE';
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${station.zone}</td>
+          <td class="${isOnline ? 'badge-on' : 'badge-off'}">${station.status}</td>
+          <td>${station.voltage} V</td>
+          <td>${station.flow} L/min</td>
+          <td>
+            <button class="btn btn-toggle" onclick="togglePump('${station.id}', '${station.status}')">
+              ${isOnline ? 'Stop Pump' : 'Start Pump'}
+            </button>
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    // Toggle Station State (Updates Local DB & API)
+    async function togglePump(stationId, currentStatus) {
+      const isOnline = currentStatus === 'ONLINE';
+      const updatedFields = {
+        status: isOnline ? 'OFFLINE' : 'ONLINE',
+        voltage: isOnline ? 0 : 230,
+        flow: isOnline ? 0 : 440
+      };
+
+      // Try updating local JSON Server database via REST PATCH
+      try {
+        await fetch(`${API_URL}/stations/${stationId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedFields)
+        });
+      } catch (err) {
+        console.warn("Could not patch to API Server. Updating local memory state.", err);
+        // Fallback update in memory if database server is disconnected
+        const targetStation = fallbackData.stations.find(s => s.id === stationId);
+        if (targetStation) {
+          Object.assign(targetStation, updatedFields);
         }
       }
-    });
-  }
 
-  // 3. Render Table dynamically from DB array
-  function renderTable(stations) {
-    const tbody = document.querySelector('tbody');
-    tbody.innerHTML = '';
-
-    stations.forEach(station => {
-      const isOnline = station.status === 'ONLINE';
-      const row = document.createElement('tr');
-      row.innerHTML = `
-        <td>${station.zone}</td>
-        <td class="${isOnline ? 'badge-on' : 'badge-off'}">${station.status}</td>
-        <td>${station.voltage} V</td>
-        <td>${station.flow} L/min</td>
-        <td>
-          <button class="btn btn-toggle" onclick="togglePump(this)">
-            ${isOnline ? 'Stop Pump' : 'Start Pump'}
-          </button>
-        </td>
-      `;
-      tbody.appendChild(row);
-    });
-  }
-
-  // 4. Toggle Button State Logic
-  function togglePump(button) {
-    const row = button.closest('tr');
-    const statusTd = row.cells[1];
-    const voltageTd = row.cells[2];
-    const flowTd = row.cells[3];
-
-    if (statusTd.textContent === 'ONLINE') {
-      statusTd.textContent = 'OFFLINE';
-      statusTd.className = 'badge-off';
-      voltageTd.textContent = '0 V';
-      flowTd.textContent = '0 L/min';
-      button.textContent = 'Start Pump';
-    } else {
-      statusTd.textContent = 'ONLINE';
-      statusTd.className = 'badge-on';
-      voltageTd.textContent = '230 V';
-      flowTd.textContent = '440 L/min';
-      button.textContent = 'Stop Pump';
+      // Re-fetch and update UI
+      loadDashboardData();
     }
-  }
 
-  // Initialize data on page load
-  loadDashboardData();
-</script>
+    // Load dashboard once DOM is ready
+    window.addEventListener('DOMContentLoaded', loadDashboardData);
+  </script>
+</body>
+</html>
